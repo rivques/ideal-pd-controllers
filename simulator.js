@@ -93,12 +93,20 @@ function createSimulator(container, config = {}) {
 
   // ---- DOM ----
   container.classList.add('sim');
+  container.setAttribute('role', 'region');
+  container.setAttribute('aria-label', `${primaryName} simulator${compareCfg ? ` vs ${compareName}` : ''}`);
   const stageEl = document.createElement('div');
   stageEl.className = 'sim-stage';
   const sceneCanvas = document.createElement('canvas');
   sceneCanvas.className = 'sim-scene';
+  sceneCanvas.setAttribute('role', 'img');
+  sceneCanvas.setAttribute('aria-label', `${primaryName} mass-spring-damper diagram`);
+  sceneCanvas.textContent = 'Diagram of a mass on a spring and damper. The mass position and force arrow update as the simulation runs.';
   const plotCanvas = document.createElement('canvas');
   plotCanvas.className = 'sim-plot';
+  plotCanvas.setAttribute('role', 'img');
+  plotCanvas.setAttribute('aria-label', `${primaryName} position over time plot`);
+  plotCanvas.textContent = 'Plot of mass position x(t) over time, with a dashed line at the setpoint.';
   stageEl.append(sceneCanvas, plotCanvas);
 
   const controlsEl = document.createElement('div');
@@ -106,13 +114,18 @@ function createSimulator(container, config = {}) {
   const startBtn = document.createElement('button');
   startBtn.type = 'button';
   startBtn.textContent = 'Start';
+  startBtn.setAttribute('aria-pressed', 'false');
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.textContent = 'Reset Simulation';
   const resetParamsBtn = document.createElement('button');
   resetParamsBtn.type = 'button';
   resetParamsBtn.textContent = 'Reset Parameters';
-  controlsEl.append(startBtn, resetBtn, resetParamsBtn);
+  const statusEl = document.createElement('p');
+  statusEl.className = 'sim-status';
+  statusEl.setAttribute('aria-live', 'polite');
+  statusEl.textContent = 'Simulation paused.';
+  controlsEl.append(startBtn, resetBtn, resetParamsBtn, statusEl);
 
   const slidersEl = document.createElement('div');
   slidersEl.className = 'sim-sliders' + (compareCfg ? '' : ' single');
@@ -129,10 +142,11 @@ function createSimulator(container, config = {}) {
 
   // ---- Sliders ----
   const sliderControls = []; // { key, def, vals, input, val } for reset
+  let sliderSeq = 0;
   function buildSliders(defs, vals, name, color) {
     const group = document.createElement('div');
     group.className = 'sim-slider-group';
-    const heading = document.createElement('div');
+    const heading = document.createElement('h3');
     heading.className = 'sim-slider-group-name';
     heading.textContent = name;
     heading.style.color = color;
@@ -140,17 +154,22 @@ function createSimulator(container, config = {}) {
     for (const [key, def] of Object.entries(defs)) {
       const row = document.createElement('div');
       row.className = 'sim-slider-row';
+      const inputId = `sim-slider-${++sliderSeq}`;
       const label = document.createElement('label');
       label.className = 'sim-slider-label';
+      label.htmlFor = inputId;
       label.innerHTML = def.label;
       label.title = def.desc;
       const input = document.createElement('input');
       input.type = 'range';
+      input.id = inputId;
       input.min = def.min;
       input.max = def.max;
       input.step = def.step;
       input.value = def.default;
       input.title = def.desc;
+      input.setAttribute('aria-label', def.desc);
+      input.setAttribute('aria-valuetext', `${Number(def.default).toFixed(2)} ${def.unit}`);
       const val = document.createElement('span');
       val.className = 'sim-slider-value';
       val.textContent = `${Number(def.default).toFixed(2)} ${def.unit}`;
@@ -167,6 +186,7 @@ function createSimulator(container, config = {}) {
       input.addEventListener('input', () => {
         vals[key] = Number(input.value);
         val.textContent = `${vals[key].toFixed(2)} ${def.unit}`;
+        input.setAttribute('aria-valuetext', `${vals[key].toFixed(2)} ${def.unit}`);
         // Live-update scene even when paused (setpoint, mass/spring/damper scale).
         refreshForces();
         render();
@@ -471,6 +491,8 @@ function createSimulator(container, config = {}) {
     if (running) return;
     running = true;
     startBtn.textContent = 'Pause';
+    startBtn.setAttribute('aria-pressed', 'true');
+    statusEl.textContent = 'Simulation running.';
     lastT = performance.now();
     rafId = requestAnimationFrame(frame);
   }
@@ -478,6 +500,8 @@ function createSimulator(container, config = {}) {
   function pause() {
     running = false;
     startBtn.textContent = 'Start';
+    startBtn.setAttribute('aria-pressed', 'false');
+    statusEl.textContent = 'Simulation paused.';
     if (rafId !== null) cancelAnimationFrame(rafId);
     rafId = null;
   }
@@ -494,6 +518,7 @@ function createSimulator(container, config = {}) {
     simTime = 0;
     traceAcc = 0;
     for (const tr of traces) tr.samples.length = 0;
+    statusEl.textContent = 'Simulation reset.';
     render();
   }
 
@@ -501,8 +526,10 @@ function createSimulator(container, config = {}) {
     for (const { key, def, vals, input, val } of sliderControls) {
       vals[key] = def.default;
       input.value = def.default;
+      input.setAttribute('aria-valuetext', `${Number(def.default).toFixed(2)} ${def.unit}`);
       val.textContent = `${Number(def.default).toFixed(2)} ${def.unit}`;
     }
+    statusEl.textContent = 'Parameters reset.';
     refreshForces();
     render();
   }

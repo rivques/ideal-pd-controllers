@@ -3,11 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Interactive explainer for ideal PD controller gains on a mass-spring-damper system.">
     <title>Ideal PD Controllers</title>
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 </head>
 <body>
+    <main>
     <h1>Ideal PD Controllers</h1>
     <p>Prose goes here. Each simulator is a <code>&lt;div class="sim" id="sim-N"&gt;</code> placeholder wired up in <code>script.js</code>.</p>
     <p>Inline math: $m\ddot{x} + c\dot{x} + kx = F$.</p>
@@ -15,9 +17,10 @@
     <p>$$m\ddot{x} + c\dot{x} + kx = k_f\bar{x} + k_p e + k_d\dot{e}$$</p>
     <div class="sim" id="sim-1"></div>
     <div class="sim" id="sim-2"></div>
-    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
-    <script src="simulator.js"></script>
-    <script src="script.js"></script>
+    </main>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
+    <script defer src="simulator.js"></script>
+    <script defer src="script.js"></script>
 </body>
 </html>

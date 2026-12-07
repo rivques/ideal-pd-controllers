@@ -2,7 +2,7 @@
 
 // Render LaTeX: $...$ inline, $$...$$ block, \(...\) / \[...\] also supported.
 function renderMath() {
-  if (typeof renderMathInElement === 'undefined') return;
+  if (typeof renderMathInElement === 'undefined' || typeof katex === 'undefined') return;
   renderMathInElement(document.body, {
     delimiters: [
       { left: '$$', right: '$$', display: true },

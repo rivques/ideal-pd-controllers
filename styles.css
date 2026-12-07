@@ -72,6 +72,19 @@ body {
   color: var(--accent);
 }
 
+.sim-controls button:focus-visible,
+.sim-slider-row input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sim-status {
+  margin: 0;
+  align-self: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .sim-sliders {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -85,7 +98,8 @@ body {
 
 .sim-slider-group-name {
   font-weight: 600;
-  margin-bottom: 0.25rem;
+  font-size: 1rem;
+  margin: 0 0 0.25rem;
 }
 
 .sim-slider-row {
