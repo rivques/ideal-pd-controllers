@@ -21,7 +21,7 @@ this repo provides the simulators. No build step, no dependencies — open
 - **Scene canvas** — mass/spring/damper/force/setpoint, drawn in math
   coordinates mapped to pixels (uniform scale, centered).
 - **Plot canvas** — live $x(t)$ trace with grid, axis labels, dashed setpoint.
-- **Controls** — Start/Pause toggle + Reset (reset also pauses).
+- **Controls** — Start/Pause toggle + Reset Simulation (also pauses) + Reset Parameters (restores slider defaults, leaves simulation state untouched).
 - **Sliders** — native `<input type="range">` per parameter, with units and
   hover descriptions (`title` attributes).
 
@@ -70,7 +70,7 @@ Parameter defaults (all overridable): `m` (kg), `c` (N·s/m), `k` (N/m),
 ## Behavior notes
 
 - **$x(t)$ plot** holds `tWindow` seconds in frame and slides sideways;
-  samples older than the window are dropped. Only Reset clears the trace.
+  samples older than the window are dropped. Only Reset Simulation clears the trace.
 - **Paused live updates**: moving any slider while paused re-renders the
   scene (setpoint, mass height, spring/damper scale, force arrow).
 - **Spring/damper scale** with $\sqrt{k}$ / $\sqrt{c}$ so the 0.1–10 range
@@ -90,4 +90,4 @@ Parameter defaults (all overridable): `m` (kg), `c` (N·s/m), `k` (N/m),
 - **Styling**: edit `styles.css`. Keep it simple — flat colors, no gradients.
 - **Verify**: open `index.html` in the browser, click Start, confirm the mass
   settles at $\bar{x}$ and the plot traces correctly. Check the browser
-  console for errors.
+  console for errors. Don't use node check or similar.

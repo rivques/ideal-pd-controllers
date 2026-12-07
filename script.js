@@ -1,5 +1,20 @@
 'use strict';
 
+// Render LaTeX: $...$ inline, $$...$$ block, \(...\) / \[...\] also supported.
+function renderMath() {
+  if (typeof renderMathInElement === 'undefined') return;
+  renderMathInElement(document.body, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '\\[', right: '\\]', display: true },
+      { left: '$', right: '$', display: false },
+      { left: '\\(', right: '\\)', display: false },
+    ],
+    throwOnError: false,
+  });
+}
+window.addEventListener('DOMContentLoaded', renderMath);
+
 // Page wiring: one simulator per .sim placeholder.
 // Add prose + <div class="sim" id="sim-N"></div> blocks in index.html,
 // then configure each instance here.
@@ -23,12 +38,14 @@ initSim('sim-2', {
   params: {
     k_p: { default: 2, locked: true },
     k_d: { default: 1, locked: true },
+    k_f: { default: 1, visible: false },
   },
   compare: {
     name: 'Underdamped',
     params: {
       k_p: { default: 0.5 },
       k_d: { default: 0.5 },
+      k_f: { default: 1, visible: false},
     },
   },
 });

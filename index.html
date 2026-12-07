@@ -5,12 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ideal PD Controllers</title>
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
 </head>
 <body>
     <h1>Ideal PD Controllers</h1>
     <p>Prose goes here. Each simulator is a <code>&lt;div class="sim" id="sim-N"&gt;</code> placeholder wired up in <code>script.js</code>.</p>
+    <p>Inline math: $m\ddot{x} + c\dot{x} + kx = F$.</p>
+    <p>Block math:</p>
+    <p>$$m\ddot{x} + c\dot{x} + kx = k_f\bar{x} + k_p e + k_d\dot{e}$$</p>
     <div class="sim" id="sim-1"></div>
     <div class="sim" id="sim-2"></div>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
     <script src="simulator.js"></script>
     <script src="script.js"></script>
 </body>

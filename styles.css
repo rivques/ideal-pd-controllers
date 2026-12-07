@@ -16,6 +16,12 @@ body {
   padding: 1rem;
 }
 
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
 .sim {
   margin: 1.5rem 0;
   border: 1px solid var(--border);
@@ -61,7 +67,7 @@ body {
   font-size: 0.9rem;
 }
 
-.sim-controls button:last-child {
+.sim-controls button:not(:first-child) {
   background: #fff;
   color: var(--accent);
 }

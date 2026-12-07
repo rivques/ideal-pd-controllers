@@ -108,8 +108,11 @@ function createSimulator(container, config = {}) {
   startBtn.textContent = 'Start';
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
-  resetBtn.textContent = 'Reset';
-  controlsEl.append(startBtn, resetBtn);
+  resetBtn.textContent = 'Reset Simulation';
+  const resetParamsBtn = document.createElement('button');
+  resetParamsBtn.type = 'button';
+  resetParamsBtn.textContent = 'Reset Parameters';
+  controlsEl.append(startBtn, resetBtn, resetParamsBtn);
 
   const slidersEl = document.createElement('div');
   slidersEl.className = 'sim-sliders' + (compareCfg ? '' : ' single');
@@ -125,6 +128,7 @@ function createSimulator(container, config = {}) {
   const compareValues = compareCfg ? makeValues(compareParamDefs) : null;
 
   // ---- Sliders ----
+  const sliderControls = []; // { key, def, vals, input, val } for reset
   function buildSliders(defs, vals, name, color) {
     const group = document.createElement('div');
     group.className = 'sim-slider-group';
@@ -167,6 +171,7 @@ function createSimulator(container, config = {}) {
         refreshForces();
         render();
       });
+      sliderControls.push({ key, def, vals, input, val });
       row.append(label, input, val);
       group.append(row);
     }
@@ -492,8 +497,19 @@ function createSimulator(container, config = {}) {
     render();
   }
 
+  function resetParameters() {
+    for (const { key, def, vals, input, val } of sliderControls) {
+      vals[key] = def.default;
+      input.value = def.default;
+      val.textContent = `${Number(def.default).toFixed(2)} ${def.unit}`;
+    }
+    refreshForces();
+    render();
+  }
+
   startBtn.addEventListener('click', () => (running ? pause() : start()));
   resetBtn.addEventListener('click', reset);
+  resetParamsBtn.addEventListener('click', resetParameters);
 
   // Redraw on resize
   const ro = new ResizeObserver(() => render());
@@ -502,7 +518,7 @@ function createSimulator(container, config = {}) {
   render(); // initial paint
 
   return {
-    start, pause, reset,
+    start, pause, reset, resetParameters,
     getState: () => ({ x: primary.x, v: primary.v, running, t: simTime }),
     destroy() {
       pause();
