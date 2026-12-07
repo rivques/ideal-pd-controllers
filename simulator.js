@@ -2,6 +2,7 @@
 
 /* ------------------------------------------------------------------ *
  * PD controller simulator for a mass-spring-damper system.
+ * Raw <canvas> rendering, no external dependencies.
  *
  * Physics (per initial_math_work.m):
  *   m*x'' + c*x' + k*x = F(x, x_set)
@@ -9,52 +10,97 @@
  *   F_spring = -k*x, F_damper = -c*x', F_ctrl = k_f*x_set + k_p*e - k_d*x'
  *   x'' = (F_spring + F_damper + F_ctrl) / m
  *
- * Desmos is used only for rendering + sliders; integration runs here.
+ * Layout per simulator:
+ *   [scene canvas] [x(t) plot canvas]
+ *   [controls] [sliders]
+ *
+ * Dual mode: config.compare = { name, color, params } runs a second
+ * configuration alongside the primary one. Both systems are drawn
+ * stacked in y (primary on top, compare below) with their own x(t)
+ * traces on the same plot. Names are configurable via config.name
+ * (primary) and config.compare.name.
  * ------------------------------------------------------------------ */
 
 // ---- Tunable constants ----
-const MASS_SCALE = 1;        // mass height = m * MASS_SCALE
+const MASS_SCALE = 1;        // mass height = m * MASS_SCALE (math units)
 const FORCE_SCALE = 0.15;    // force arrow length per unit force
 const FORCE_MAX_LEN = 3;     // clamp arrow length (math units)
-const WALL_X = -1.5;         // wall position
+const WALL_X = -1.5;         // wall position (math units)
 const MASS_HALF_WIDTH = 0.5; // mass width = 1
 const SPRING_COILS = 6;
-const SPRING_AMP = 0.3;
-const DAMPER_LEN = 0.8;      // damper cylinder length
+const SPRING_AMP_BASE = 0.3; // spring amplitude at k = 1
+const DAMPER_LEN_BASE = 0.8; // damper cylinder length at c = 1
 const SUBSTEP = 0.002;       // physics substep (s)
 const MAX_FRAME_DT = 0.05;   // clamp per-frame dt (s)
+const TRACE_DT = 0.02;       // sample interval for x(t) (s)
+const LANE_GAP = 0.6;        // vertical gap between stacked systems (math units)
+
+const COLORS = {
+  primary: '#2f72dc',
+  compare: '#c74440',
+  spring: '#333333',
+  damper: '#333333',
+  forcePos: '#2ca02c',
+  forceNeg: '#d62728',
+  setpoint: '#c74440',
+  grid: '#e5e5e5',
+  axis: '#999999',
+  text: '#666666',
+};
 
 const DEFAULT_PARAMS = {
-  m:     { latex: 'm',       label: 'm',             default: 1, min: 0.1, max: 10, step: 0.1 },
-  c:     { latex: 'c',       label: 'c',             default: 1, min: 0,   max: 10, step: 0.1 },
-  k:     { latex: 'k',       label: 'k',             default: 1, min: 0.1, max: 10, step: 0.1 },
-  k_p:   { latex: 'k_p',     label: 'k<sub>p</sub>', default: 1, min: 0.1, max: 10, step: 0.1 },
-  k_d:   { latex: 'k_d',     label: 'k<sub>d</sub>', default: 1, min: 0.1, max: 10, step: 0.1 },
-  k_f:   { latex: 'k_f',     label: 'k<sub>f</sub>', default: 1, min: 0.1, max: 10, step: 0.1 },
-  x_set: { latex: 'x_{set}', label: 'x̄',             default: 5, min: 0,   max: 10, step: 0.1 },
+  m:     { label: 'm',             unit: 'kg',    desc: 'mass (kg)',                        default: 1, min: 0.1, max: 10, step: 0.1 },
+  c:     { label: 'c',             unit: 'N·s/m', desc: 'damper constant (N·s/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
+  k:     { label: 'k',             unit: 'N/m',   desc: 'spring constant (N/m)',            default: 1, min: 0.1, max: 10, step: 0.1 },
+  k_p:   { label: 'k<sub>p</sub>', unit: 'N/m',   desc: 'proportional gain (N/m)',          default: 1, min: 0.1, max: 10, step: 0.1 },
+  k_d:   { label: 'k<sub>d</sub>', unit: 'N·s/m', desc: 'derivative gain (N·s/m)',          default: 1, min: 0.1, max: 10, step: 0.1 },
+  k_f:   { label: 'k<sub>f</sub>', unit: 'N/m',   desc: 'feedforward gain (N/m)',           default: 1, min: 0.1, max: 10, step: 0.1 },
+  x_set: { label: 'x̄',             unit: 'm',     desc: 'setpoint (m)',                     default: 5, min: 0,   max: 10, step: 0.1 },
 };
 
 function createSimulator(container, config = {}) {
   const massScale = config.massScale ?? MASS_SCALE;
   const show = Object.assign(
-    { spring: true, damper: true, force: true, setpoint: true },
+    { spring: true, damper: true, force: true, setpoint: true, plot: true },
     config.show || {}
   );
   const viewport = Object.assign(
     { left: -2, right: 12, bottom: -1, top: 6 },
     config.viewport || {}
   );
+  const plotViewport = Object.assign(
+    { tWindow: 12, xMin: -1, xMax: 11 },
+    config.plotViewport || {}
+  );
   const initial = Object.assign({ x: 0, v: 0 }, config.initial || {});
+  const compareCfg = config.compare || null;
+
+  const primaryName = config.name || 'Primary';
+  const primaryColor = config.color || COLORS.primary;
+  const compareName = compareCfg ? (compareCfg.name || 'Compare') : null;
+  const compareColor = compareCfg ? (compareCfg.color || COLORS.compare) : null;
 
   const paramDefs = {};
   for (const [key, def] of Object.entries(DEFAULT_PARAMS)) {
     paramDefs[key] = Object.assign({}, def, (config.params || {})[key] || {});
   }
+  const compareParamDefs = {};
+  if (compareCfg) {
+    for (const [key, def] of Object.entries(DEFAULT_PARAMS)) {
+      compareParamDefs[key] = Object.assign({}, def, (compareCfg.params || {})[key] || {});
+    }
+  }
 
   // ---- DOM ----
   container.classList.add('sim');
-  const calcEl = document.createElement('div');
-  calcEl.className = 'sim-calc';
+  const stageEl = document.createElement('div');
+  stageEl.className = 'sim-stage';
+  const sceneCanvas = document.createElement('canvas');
+  sceneCanvas.className = 'sim-scene';
+  const plotCanvas = document.createElement('canvas');
+  plotCanvas.className = 'sim-plot';
+  stageEl.append(sceneCanvas, plotCanvas);
+
   const controlsEl = document.createElement('div');
   controlsEl.className = 'sim-controls';
   const startBtn = document.createElement('button');
@@ -64,197 +110,329 @@ function createSimulator(container, config = {}) {
   resetBtn.type = 'button';
   resetBtn.textContent = 'Reset';
   controlsEl.append(startBtn, resetBtn);
-  const readoutEl = document.createElement('div');
-  readoutEl.className = 'sim-readouts';
-  container.append(calcEl, controlsEl, readoutEl);
 
-  const readoutValues = {};
-  function addReadout(label, id, locked) {
-    const row = document.createElement('div');
-    row.className = 'sim-readout' + (locked ? ' sim-readout-locked' : '');
-    const l = document.createElement('span');
-    l.className = 'sim-readout-label';
-    l.innerHTML = label;
-    const v = document.createElement('span');
-    v.className = 'sim-readout-value';
-    row.append(l, v);
-    readoutEl.append(row);
-    readoutValues[id] = v;
+  const slidersEl = document.createElement('div');
+  slidersEl.className = 'sim-sliders' + (compareCfg ? '' : ' single');
+  container.append(stageEl, controlsEl, slidersEl);
+
+  // ---- Param state ----
+  function makeValues(defs) {
+    const vals = {};
+    for (const [key, def] of Object.entries(defs)) vals[key] = def.default;
+    return vals;
   }
-  for (const [key, def] of Object.entries(paramDefs)) {
-    addReadout(def.label, `param_${key}`, def.locked === true || def.visible === false);
+  const values = makeValues(paramDefs);
+  const compareValues = compareCfg ? makeValues(compareParamDefs) : null;
+
+  // ---- Sliders ----
+  function buildSliders(defs, vals, name, color) {
+    const group = document.createElement('div');
+    group.className = 'sim-slider-group';
+    const heading = document.createElement('div');
+    heading.className = 'sim-slider-group-name';
+    heading.textContent = name;
+    heading.style.color = color;
+    group.append(heading);
+    for (const [key, def] of Object.entries(defs)) {
+      const row = document.createElement('div');
+      row.className = 'sim-slider-row';
+      const label = document.createElement('label');
+      label.className = 'sim-slider-label';
+      label.innerHTML = def.label;
+      label.title = def.desc;
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = def.min;
+      input.max = def.max;
+      input.step = def.step;
+      input.value = def.default;
+      input.title = def.desc;
+      const val = document.createElement('span');
+      val.className = 'sim-slider-value';
+      val.textContent = `${Number(def.default).toFixed(2)} ${def.unit}`;
+      const locked = def.locked === true || def.visible === false;
+      if (locked) {
+        input.disabled = true;
+        row.classList.add('sim-slider-locked');
+        label.title = `${def.desc} (locked)`;
+        input.title = `${def.desc} (locked)`;
+      }
+      if (def.visible === false) {
+        row.classList.add('sim-slider-hidden');
+      }
+      input.addEventListener('input', () => {
+        vals[key] = Number(input.value);
+        val.textContent = `${vals[key].toFixed(2)} ${def.unit}`;
+        // Live-update scene even when paused (setpoint, mass/spring/damper scale).
+        refreshForces();
+        render();
+      });
+      row.append(label, input, val);
+      group.append(row);
+    }
+    slidersEl.append(group);
   }
-  addReadout('x', 'x');
-  addReadout('v', 'v');
-  addReadout('e', 'e');
-  addReadout('F<sub>spring</sub>', 'f_spring');
-  addReadout('F<sub>damper</sub>', 'f_damper');
-  addReadout('F<sub>ctrl</sub>', 'f_ctrl');
-  addReadout('F<sub>total</sub>', 'f_total');
+  buildSliders(paramDefs, values, primaryName, primaryColor);
+  if (compareCfg) {
+    buildSliders(compareParamDefs, compareValues, compareName, compareColor);
+  }
 
-  // ---- Calculator ----
-  // Note: authorFeatures is intentionally not enabled. Readonly expressions
-  // can only be marked via the Edit List UI (there is no setExpression
-  // property for it), and authorFeatures would expose secret folders.
-  // Locked params therefore use secret expressions + HTML readouts.
-  const calc = Desmos.GraphingCalculator(calcEl, {
-    zoomButtons: false,
-    keypad: false,
-    expressionsTopbar: false,
-    lockViewport: true,
-  });
-  calc.setMathBounds(viewport);
+  // ---- Canvas setup ----
+  function setupCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(rect.width, 1);
+    const h = Math.max(rect.height, 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
 
-  const values = {};
-  for (const [key, def] of Object.entries(paramDefs)) {
-    values[key] = def.default;
-    const locked = def.locked === true || def.visible === false;
-    if (locked) {
-      calc.setExpression({
-        id: `param_${key}`,
-        latex: `${def.latex}=${def.default}`,
-        secret: true,
-      });
-    } else {
-      calc.setExpression({
-        id: `param_${key}`,
-        latex: `${def.latex}=${def.default}`,
-        sliderBounds: { min: def.min, max: def.max, step: def.step },
-      });
-      const helper = calc.HelperExpression({ latex: def.latex });
-      helper.observe('numericValue', () => {
-        const n = helper.numericValue;
-        if (typeof n === 'number' && Number.isFinite(n)) values[key] = n;
-      });
+  // Scene coordinate mapping: math (x,y) -> pixels
+  function sceneMapper(w, h) {
+    const sx = w / (viewport.right - viewport.left);
+    const sy = h / (viewport.top - viewport.bottom);
+    const s = Math.min(sx, sy);
+    const ox = (w - s * (viewport.right - viewport.left)) / 2;
+    const oy = (h - s * (viewport.top - viewport.bottom)) / 2;
+    return {
+      x: (mx) => ox + (mx - viewport.left) * s,
+      y: (my) => oy + (viewport.top - my) * s,
+      s,
+    };
+  }
+
+  function drawSystem(ctx, m, state, color, yBase) {
+    const x = state.x;
+    const massH = state.values.m * massScale;
+    const massLeft = x - MASS_HALF_WIDTH;
+    const springAmp = SPRING_AMP_BASE * Math.sqrt(Math.max(state.values.k, 0.01));
+    const damperLen = DAMPER_LEN_BASE * Math.sqrt(Math.max(state.values.c, 0.01));
+
+    // Spring
+    if (show.spring) {
+      const yS = yBase + 0.6 * massH;
+      ctx.strokeStyle = COLORS.spring;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(m.x(WALL_X), m.y(yS));
+      const coils = SPRING_COILS * 2;
+      for (let i = 1; i <= coils; i++) {
+        const t = i / coils;
+        const px = WALL_X + t * (massLeft - WALL_X);
+        const py = yS + (i === coils ? 0 : i % 2 === 1 ? springAmp : -springAmp);
+        ctx.lineTo(m.x(px), m.y(py));
+      }
+      ctx.stroke();
+    }
+
+    // Damper
+    if (show.damper) {
+      const yD = yBase + 0.4 * massH;
+      ctx.strokeStyle = COLORS.damper;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(m.x(WALL_X), m.y(yD + 0.15), damperLen * m.s, 0.3 * m.s);
+      ctx.beginPath();
+      ctx.moveTo(m.x(WALL_X + damperLen), m.y(yD));
+      ctx.lineTo(m.x(massLeft), m.y(yD));
+      ctx.stroke();
+    }
+
+    // Mass
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.3;
+    ctx.fillRect(m.x(massLeft), m.y(yBase + massH), 2 * MASS_HALF_WIDTH * m.s, massH * m.s);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(m.x(massLeft), m.y(yBase + massH), 2 * MASS_HALF_WIDTH * m.s, massH * m.s);
+
+    // Force arrow
+    if (show.force) {
+      const yF = yBase + 0.5 * massH;
+      const len = Math.max(-FORCE_MAX_LEN, Math.min(FORCE_MAX_LEN, state.forces.fTotal * FORCE_SCALE));
+      const tipX = x + len;
+      ctx.strokeStyle = state.forces.fTotal >= 0 ? COLORS.forcePos : COLORS.forceNeg;
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(m.x(x), m.y(yF));
+      ctx.lineTo(m.x(tipX), m.y(yF));
+      ctx.stroke();
+      const dir = len >= 0 ? 1 : -1;
+      const ah = 8;
+      ctx.beginPath();
+      ctx.moveTo(m.x(tipX), m.y(yF));
+      ctx.lineTo(m.x(tipX) - dir * ah, m.y(yF) - ah * 0.5);
+      ctx.lineTo(m.x(tipX) - dir * ah, m.y(yF) + ah * 0.5);
+      ctx.closePath();
+      ctx.fill();
     }
   }
 
-  // ---- Static draw expressions (secret: rendered, not listed) ----
-  calc.setExpressions([
-    { id: 'x_draw', latex: `x_{draw}=${initial.x}`, secret: true },
-    { id: 'h', latex: `h=${massScale}*m`, secret: true },
-    { id: 'y_spring', latex: 'y_{spring}=0.6*h', secret: true },
-    { id: 'y_damper', latex: 'y_{damper}=0.4*h', secret: true },
-    {
-      id: 'mass',
-      latex: 'x_{draw}-0.5<x<x_{draw}+0.5\\ \\left\\{0<y<h\\right\\}',
-      secret: true, color: '#2f72dc', fillOpacity: 0.3,
-    },
-    {
-      id: 'wall',
-      latex: `${WALL_X - 0.2}<x<${WALL_X}\\ \\left\\{0<y<${viewport.top}\\right\\}`,
-      secret: true, color: '#888888', fillOpacity: 0.5,
-    },
-    {
-      id: 'damper_cyl',
-      latex: `${WALL_X}<x<${WALL_X + DAMPER_LEN}\\ \\left\\{y_{damper}-0.15<y<y_{damper}+0.15\\right\\}`,
-      secret: true, color: '#888888', fillOpacity: 0.4,
-    },
-  ]);
-  if (show.setpoint) {
-    calc.setExpression({
-      id: 'setpoint', latex: 'x=x_{set}',
-      secret: true, color: '#c74440', lineStyle: 'DASHED',
-    });
+  function drawScene(ctx, w, h) {
+    const m = sceneMapper(w, h);
+    ctx.clearRect(0, 0, w, h);
+
+    // Grid
+    ctx.strokeStyle = COLORS.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let gx = Math.ceil(viewport.left); gx <= viewport.right; gx++) {
+      ctx.moveTo(m.x(gx), 0);
+      ctx.lineTo(m.x(gx), h);
+    }
+    for (let gy = Math.ceil(viewport.bottom); gy <= viewport.top; gy++) {
+      ctx.moveTo(0, m.y(gy));
+      ctx.lineTo(w, m.y(gy));
+    }
+    ctx.stroke();
+
+    // Axes
+    ctx.strokeStyle = COLORS.axis;
+    ctx.beginPath();
+    ctx.moveTo(0, m.y(0));
+    ctx.lineTo(w, m.y(0));
+    ctx.moveTo(m.x(0), 0);
+    ctx.lineTo(m.x(0), h);
+    ctx.stroke();
+
+    // Wall
+    ctx.fillStyle = '#888888';
+    ctx.fillRect(m.x(WALL_X - 0.2), m.y(viewport.top), 0.2 * m.s, (viewport.top - viewport.bottom) * m.s);
+
+    // Setpoint (primary's; compare shares the same setpoint by default)
+    if (show.setpoint) {
+      ctx.strokeStyle = COLORS.setpoint;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(m.x(values.x_set), 0);
+      ctx.lineTo(m.x(values.x_set), h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Stacked systems: primary on top, compare below.
+    const primaryH = values.m * massScale;
+    const compareH = compare ? compareValues.m * massScale : 0;
+    const primaryBase = compare ? compareH + LANE_GAP : 0;
+    drawSystem(ctx, m, primary, primaryColor, primaryBase);
+    if (compare) drawSystem(ctx, m, compare, compareColor, 0);
   }
-  if (show.spring) {
-    calc.setExpression({
-      id: 'spring', latex: '[(0,0),(0,0)]',
-      secret: true, lines: true, points: false, color: '#333333',
-    });
-  }
-  if (show.damper) {
-    calc.setExpression({
-      id: 'damper_rod', latex: '[(0,0),(0,0)]',
-      secret: true, lines: true, points: false, color: '#333333',
-    });
-  }
-  if (show.force) {
-    calc.setExpression({
-      id: 'force_arrow', latex: '[(0,0),(0,0)]',
-      secret: true, lines: true, points: false, color: '#2ca02c', lineWidth: 3,
-    });
-    calc.setExpression({
-      id: 'force_tip', latex: '(0,0)',
-      secret: true, points: true, color: '#2ca02c',
-    });
+
+  function drawPlot(ctx, w, h, traces) {
+    const padL = 36, padR = 8, padT = 8, padB = 22;
+    const pw = w - padL - padR;
+    const ph = h - padT - padB;
+    const tWindow = plotViewport.tWindow;
+    const xMin = plotViewport.xMin;
+    const xMax = plotViewport.xMax;
+    // Sliding window: hold tWindow seconds in frame, slide sideways.
+    const tEnd = Math.max(simTime, tWindow);
+    const tStart = tEnd - tWindow;
+    const px = (t) => padL + ((t - tStart) / tWindow) * pw;
+    const py = (xv) => padT + (1 - (xv - xMin) / (xMax - xMin)) * ph;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Grid + labels
+    ctx.strokeStyle = COLORS.grid;
+    ctx.fillStyle = COLORS.text;
+    ctx.font = '10px system-ui, sans-serif';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let t = Math.ceil(tStart / 2) * 2; t <= tEnd; t += 2) {
+      ctx.moveTo(px(t), padT);
+      ctx.lineTo(px(t), padT + ph);
+    }
+    for (let xv = Math.ceil(xMin); xv <= xMax; xv++) {
+      ctx.moveTo(padL, py(xv));
+      ctx.lineTo(padL + pw, py(xv));
+    }
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    for (let t = Math.ceil(tStart / 2) * 2; t <= tEnd; t += 2) ctx.fillText(String(t), px(t), h - 6);
+    ctx.textAlign = 'right';
+    for (let xv = Math.ceil(xMin); xv <= xMax; xv++) ctx.fillText(String(xv), padL - 4, py(xv) + 3);
+    ctx.textAlign = 'left';
+    ctx.fillText('t (s)', padL + pw - 28, h - 6);
+
+    // Setpoint line
+    if (show.setpoint) {
+      ctx.strokeStyle = COLORS.setpoint;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padL, py(values.x_set));
+      ctx.lineTo(padL + pw, py(values.x_set));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Traces (clip to window)
+    for (const tr of traces) {
+      if (tr.samples.length < 2) continue;
+      ctx.strokeStyle = tr.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      let started = false;
+      for (const s of tr.samples) {
+        if (s.t < tStart) continue;
+        const X = px(s.t);
+        const Y = py(s.x);
+        if (!started) { ctx.moveTo(X, Y); started = true; }
+        else ctx.lineTo(X, Y);
+      }
+      ctx.stroke();
+    }
   }
 
   // ---- Physics ----
-  let x = initial.x;
-  let v = initial.v;
+  function computeForces(vals, x, v) {
+    const e = vals.x_set - x;
+    const fSpring = -vals.k * x;
+    const fDamper = -vals.c * v;
+    const fCtrl = vals.k_f * vals.x_set + vals.k_p * e - vals.k_d * v;
+    return { e, fSpring, fDamper, fCtrl, fTotal: fSpring + fDamper + fCtrl };
+  }
+
+  function makeState(vals) {
+    return { values: vals, x: initial.x, v: initial.v, forces: computeForces(vals, initial.x, initial.v) };
+  }
+
+  const primary = makeState(values);
+  const compare = compareCfg ? makeState(compareValues) : null;
+
+  const traces = [{ color: primaryColor, samples: [] }];
+  if (compareCfg) traces.push({ color: compareColor, samples: [] });
+
+  let simTime = 0;
+  let traceAcc = 0;
   let running = false;
   let rafId = null;
   let lastT = 0;
 
-  function computeForces() {
-    const e = values.x_set - x;
-    const fSpring = -values.k * x;
-    const fDamper = -values.c * v;
-    const fCtrl = values.k_f * values.x_set + values.k_p * e - values.k_d * v;
-    return { e, fSpring, fDamper, fCtrl, fTotal: fSpring + fDamper + fCtrl };
+  function refreshForces() {
+    primary.forces = computeForces(values, primary.x, primary.v);
+    if (compare) compare.forces = computeForces(compareValues, compare.x, compare.v);
   }
 
-  function step(dt) {
-    const f = computeForces();
-    const a = f.fTotal / Math.max(values.m, 1e-6);
-    v += a * dt;
-    x += v * dt;
-    return f;
+  function stepState(state, dt) {
+    const f = computeForces(state.values, state.x, state.v);
+    const a = f.fTotal / Math.max(state.values.m, 1e-6);
+    state.v += a * dt;
+    state.x += state.v * dt;
+    state.forces = f;
   }
 
-  function fmt(n) {
-    return String(Number(n.toFixed(4)));
-  }
-
-  function updateDraw(forces) {
-    const exprs = [{ id: 'x_draw', latex: `x_{draw}=${fmt(x)}` }];
-    const h = values.m * massScale;
-    const massLeft = x - MASS_HALF_WIDTH;
-    if (show.spring) {
-      const yS = 0.6 * h;
-      const pts = [];
-      for (let i = 0; i <= SPRING_COILS * 2; i++) {
-        const t = i / (SPRING_COILS * 2);
-        const px = WALL_X + t * (massLeft - WALL_X);
-        const py = yS + (i === 0 || i === SPRING_COILS * 2 ? 0 : i % 2 === 1 ? SPRING_AMP : -SPRING_AMP);
-        pts.push(`(${fmt(px)},${fmt(py)})`);
-      }
-      exprs.push({ id: 'spring', latex: `[${pts.join(',')}]` });
+  function render() {
+    const s = setupCanvas(sceneCanvas);
+    drawScene(s.ctx, s.w, s.h);
+    if (show.plot) {
+      const p = setupCanvas(plotCanvas);
+      drawPlot(p.ctx, p.w, p.h, traces);
     }
-    if (show.damper) {
-      const yD = 0.4 * h;
-      exprs.push({
-        id: 'damper_rod',
-        latex: `[(${fmt(WALL_X + DAMPER_LEN)},${fmt(yD)}),(${fmt(massLeft)},${fmt(yD)})]`,
-      });
-    }
-    if (show.force) {
-      const yF = 0.5 * h;
-      const len = Math.max(-FORCE_MAX_LEN, Math.min(FORCE_MAX_LEN, forces.fTotal * FORCE_SCALE));
-      const tipX = x + len;
-      const color = forces.fTotal >= 0 ? '#2ca02c' : '#d62728';
-      exprs.push({
-        id: 'force_arrow',
-        latex: `[(${fmt(x)},${fmt(yF)}),(${fmt(tipX)},${fmt(yF)})]`,
-        color,
-      });
-      exprs.push({ id: 'force_tip', latex: `(${fmt(tipX)},${fmt(yF)})`, color });
-    }
-    calc.setExpressions(exprs);
-  }
-
-  function updateReadouts(forces) {
-    for (const [key] of Object.entries(paramDefs)) {
-      readoutValues[`param_${key}`].textContent = values[key].toFixed(2);
-    }
-    readoutValues.x.textContent = x.toFixed(3);
-    readoutValues.v.textContent = v.toFixed(3);
-    readoutValues.e.textContent = forces.e.toFixed(3);
-    readoutValues.f_spring.textContent = forces.fSpring.toFixed(3);
-    readoutValues.f_damper.textContent = forces.fDamper.toFixed(3);
-    readoutValues.f_ctrl.textContent = forces.fCtrl.toFixed(3);
-    readoutValues.f_total.textContent = forces.fTotal.toFixed(3);
   }
 
   function frame(t) {
@@ -262,14 +440,25 @@ function createSimulator(container, config = {}) {
     const dt = Math.min((t - lastT) / 1000, MAX_FRAME_DT);
     lastT = t;
     let remaining = dt;
-    let forces = computeForces();
     while (remaining > 0) {
       const h = Math.min(SUBSTEP, remaining);
-      forces = step(h);
+      stepState(primary, h);
+      if (compare) stepState(compare, h);
       remaining -= h;
     }
-    updateDraw(forces);
-    updateReadouts(forces);
+    simTime += dt;
+    traceAcc += dt;
+    if (traceAcc >= TRACE_DT) {
+      traceAcc = 0;
+      traces[0].samples.push({ t: simTime, x: primary.x });
+      if (compare) traces[1].samples.push({ t: simTime, x: compare.x });
+      // Drop samples that have scrolled out of the window.
+      const tStart = Math.max(simTime, plotViewport.tWindow) - plotViewport.tWindow;
+      for (const tr of traces) {
+        while (tr.samples.length && tr.samples[0].t < tStart) tr.samples.shift();
+      }
+    }
+    render();
     rafId = requestAnimationFrame(frame);
   }
 
@@ -289,24 +478,35 @@ function createSimulator(container, config = {}) {
   }
 
   function reset() {
-    x = initial.x;
-    v = initial.v;
-    const forces = computeForces();
-    updateDraw(forces);
-    updateReadouts(forces);
+    pause();
+    primary.x = initial.x;
+    primary.v = initial.v;
+    if (compare) {
+      compare.x = initial.x;
+      compare.v = initial.v;
+    }
+    refreshForces();
+    simTime = 0;
+    traceAcc = 0;
+    for (const tr of traces) tr.samples.length = 0;
+    render();
   }
 
   startBtn.addEventListener('click', () => (running ? pause() : start()));
   resetBtn.addEventListener('click', reset);
 
-  reset(); // initial paint
+  // Redraw on resize
+  const ro = new ResizeObserver(() => render());
+  ro.observe(container);
+
+  render(); // initial paint
 
   return {
     start, pause, reset,
-    getState: () => ({ x, v, running }),
+    getState: () => ({ x: primary.x, v: primary.v, running, t: simTime }),
     destroy() {
       pause();
-      calc.destroy();
+      ro.disconnect();
       container.innerHTML = '';
     },
   };

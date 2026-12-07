@@ -1,7 +1,6 @@
 :root {
-  --desmos-accent: #2f72dc;
-  --desmos-red: #c74440;
-  --desmos-green: #2ca02c;
+  --accent: #2f72dc;
+  --compare: #c74440;
   --text: #333;
   --muted: #666;
   --border: #ddd;
@@ -12,7 +11,7 @@ body {
   font-family: system-ui, -apple-system, sans-serif;
   color: var(--text);
   background: var(--bg);
-  max-width: 800px;
+  max-width: 900px;
   margin: 0 auto;
   padding: 1rem;
 }
@@ -24,9 +23,26 @@ body {
   padding: 0.75rem;
 }
 
-.sim-calc {
+.sim-stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.sim-scene {
   width: 100%;
-  height: 400px;
+  height: 300px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.sim-plot {
+  width: 100%;
+  height: 300px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
 }
 
 .sim-controls {
@@ -37,8 +53,8 @@ body {
 
 .sim-controls button {
   padding: 0.35rem 1rem;
-  border: 1px solid var(--desmos-accent);
-  background: var(--desmos-accent);
+  border: 1px solid var(--accent);
+  background: var(--accent);
   color: #fff;
   border-radius: 4px;
   cursor: pointer;
@@ -47,31 +63,56 @@ body {
 
 .sim-controls button:last-child {
   background: #fff;
-  color: var(--desmos-accent);
+  color: var(--accent);
 }
 
-.sim-readouts {
+.sim-sliders {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 0.25rem 1rem;
-  margin-top: 0.5rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.75rem;
+}
+
+.sim-sliders.single {
+  grid-template-columns: 1fr;
+}
+
+.sim-slider-group-name {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.sim-slider-row {
+  display: grid;
+  grid-template-columns: 3rem 1fr 4.5rem;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 0.85rem;
 }
 
-.sim-readout {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.sim-readout-label {
+.sim-slider-label {
   color: var(--muted);
 }
 
-.sim-readout-value {
+.sim-slider-value {
   font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
 
-.sim-readout-locked .sim-readout-value {
-  font-weight: 600;
+.sim-slider-locked input {
+  opacity: 0.5;
+}
+
+.sim-slider-hidden {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .sim-stage {
+    grid-template-columns: 1fr;
+  }
+  .sim-sliders {
+    grid-template-columns: 1fr;
+  }
 }
