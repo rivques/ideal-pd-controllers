@@ -1,19 +1,27 @@
 :root {
-  --accent: #2f72dc;
-  --compare: #c74440;
-  --text: #333;
-  --muted: #666;
-  --border: #ddd;
-  --bg: #fff;
+  --accent: #4a6fa5;
+  --accent-soft: #eef2f7;
+  --compare: #b05a55;
+  --text: #3a3f44;
+  --muted: #7a828a;
+  --border: #e3e6e9;
+  --bg: #fafafa;
+  --radius: 2px;
 }
 
 body {
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: 'Noto Sans', system-ui, -apple-system, sans-serif;
   color: var(--text);
   background: var(--bg);
   max-width: 900px;
   margin: 0 auto;
   padding: 1rem;
+  line-height: 1.55;
+}
+
+h1 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .katex-display {
@@ -25,8 +33,9 @@ body {
 .sim {
   margin: 1.5rem 0;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius);
   padding: 0.75rem;
+  background: #fff;
 }
 
 .sim-stage {
@@ -39,7 +48,7 @@ body {
   width: 100%;
   height: 300px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius);
   background: #fff;
 }
 
@@ -47,7 +56,7 @@ body {
   width: 100%;
   height: 300px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius);
   background: #fff;
 }
 
@@ -59,17 +68,29 @@ body {
 
 .sim-controls button {
   padding: 0.35rem 1rem;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: #fff;
-  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  border-radius: var(--radius);
   cursor: pointer;
   font-size: 0.9rem;
+  font-family: inherit;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.sim-controls button:not(:first-child) {
-  background: #fff;
-  color: var(--accent);
+.sim-controls button:hover {
+  background: var(--accent-soft);
+  border-color: #c9d3e0;
+}
+
+.sim-controls button:first-child {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.sim-controls button:first-child:hover {
+  background: #3f5f8f;
 }
 
 .sim-controls button:focus-visible,
@@ -108,16 +129,31 @@ body {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.85rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: var(--radius);
+}
+
+.sim-slider-row:nth-child(even) {
+  background: #f7f8f9;
 }
 
 .sim-slider-label {
-  color: var(--muted);
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+  font-style: italic;
 }
 
 .sim-slider-value {
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.sim-slider-row input[type='range'] {
+  accent-color: var(--accent);
 }
 
 .sim-slider-locked input {
@@ -160,18 +196,26 @@ body {
 .fold-divider::after {
   content: '';
   flex: 1;
-  border-top: 1px dashed var(--muted);
+  border-top: 1px solid #c9d3e0;
 }
 
 .fold-continue {
-  padding: 0.35rem 1rem;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: #fff;
-  border-radius: 4px;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid #c9d3e0;
+  background: #fff;
+  color: var(--text);
+  border-radius: var(--radius);
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  font-family: inherit;
   flex-shrink: 0;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.fold-continue:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .fold-continue:focus-visible {

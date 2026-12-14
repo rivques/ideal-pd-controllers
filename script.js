@@ -71,7 +71,7 @@ function initSim(id, config) {
 // starting at x=0 with zero gains would sit at equilibrium forever.
 initSim('sim-1', {
   name: 'Free response',
-  show: { setpoint: false },
+  show: { setpoint: false, legend: false },
   initial: { x: 5, v: 0 },
   params: {
     k_p: { default: 0, visible: false },
@@ -104,7 +104,7 @@ initSim('sim-3', {
 // Sim 4: auto vs manual. Red (compare) auto k_d (visible, locked); blue (primary) manual. Shared setpoint. k_f tracking k on both.
 initSim('sim-4', {
   name: 'Manual',
-  color: '#2f72dc',
+  color: '#4a6fa5',
   kFTracksK: true,
   sharedSetpoint: true,
   params: {
@@ -112,7 +112,7 @@ initSim('sim-4', {
   },
   compare: {
     name: 'Auto (critically damped)',
-    color: '#c74440',
+    color: '#b05a55',
     kFTracksK: true,
     autoKd: true,
     params: {

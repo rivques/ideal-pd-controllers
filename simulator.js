@@ -41,16 +41,16 @@ const TRACE_DT = 0.02;       // sample interval for x(t) (s)
 const LANE_GAP = 0.6;        // vertical gap between stacked systems (math units)
 
 const COLORS = {
-  primary: '#2f72dc',
-  compare: '#c74440',
-  spring: '#333333',
-  damper: '#333333',
-  forcePos: '#2ca02c',
-  forceNeg: '#d62728',
-  setpoint: '#c74440',
-  grid: '#e5e5e5',
-  axis: '#999999',
-  text: '#666666',
+  primary: '#4a6fa5',
+  compare: '#b05a55',
+  spring: '#3a3f44',
+  damper: '#3a3f44',
+  forcePos: '#5a8a5a',
+  forceNeg: '#b05a55',
+  setpoint: '#b05a55',
+  grid: '#e8eaec',
+  axis: '#b0b6bb',
+  text: '#7a828a',
 };
 
 const DEFAULT_PARAMS = {
@@ -66,7 +66,7 @@ const DEFAULT_PARAMS = {
 function createSimulator(container, config = {}) {
   const massScale = config.massScale ?? MASS_SCALE;
   const show = Object.assign(
-    { spring: true, damper: true, force: true, setpoint: true, plot: true },
+    { spring: true, damper: true, force: true, setpoint: true, plot: true, legend: true },
     config.show || {}
   );
   const viewport = Object.assign(
@@ -266,6 +266,79 @@ function createSimulator(container, config = {}) {
     };
   }
 
+  // Draw one horizontal force arrow anchored at (anchorX, y). Hidden if ~zero.
+  function drawForceArrow(ctx, m, anchorX, y, force, dashed) {
+    if (Math.abs(force) < 1e-9) return;
+    const len = Math.max(-FORCE_MAX_LEN, Math.min(FORCE_MAX_LEN, force * FORCE_SCALE));
+    const tipX = anchorX + len;
+    const dir = len >= 0 ? 1 : -1;
+    const ah = 8;
+    // Stop the shaft short of the tip so a dash can't poke past the arrowhead.
+    const shaftEndX = tipX - dir * (ah / m.s);
+    ctx.strokeStyle = force >= 0 ? COLORS.forcePos : COLORS.forceNeg;
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.lineWidth = 2.5;
+    if (dashed) ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(m.x(anchorX), m.y(y));
+    ctx.lineTo(m.x(shaftEndX), m.y(y));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(m.x(tipX), m.y(y));
+    ctx.lineTo(m.x(tipX) - dir * ah, m.y(y) - ah * 0.5);
+    ctx.lineTo(m.x(tipX) - dir * ah, m.y(y) + ah * 0.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Small legend in the top-right of the scene canvas.
+  function drawLegend(ctx, w) {
+    if (!show.legend || !show.force) return;
+    const pad = 8;
+    const rowH = 16;
+    const lineLen = 24;
+    const rows = [
+      { label: 'Controller force', dashed: true },
+      { label: 'Net force', dashed: false },
+    ];
+    const boxW = 125;
+    const boxH = rows.length * rowH + pad * 2;
+    const x0 = w - boxW - pad;
+    const y0 = pad;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.strokeStyle = COLORS.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.rect(x0, y0, boxW, boxH);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '11px "Noto Sans", system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    const ah = 6;
+    rows.forEach((row, i) => {
+      const y = y0 + pad + rowH * i + rowH / 2;
+      const xStart = x0 + pad;
+      const xTip = x0 + pad + lineLen;
+      ctx.strokeStyle = COLORS.text;
+      ctx.fillStyle = COLORS.text;
+      ctx.lineWidth = 2;
+      if (row.dashed) ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      ctx.moveTo(xStart, y);
+      ctx.lineTo(xTip - ah, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(xTip, y);
+      ctx.lineTo(xTip - ah, y - ah * 0.5);
+      ctx.lineTo(xTip - ah, y + ah * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillText(row.label, x0 + pad + lineLen + 6, y);
+    });
+  }
+
   function drawSystem(ctx, m, state, color, yBase) {
     const x = state.x;
     const massH = state.values.m * massScale;
@@ -311,26 +384,11 @@ function createSimulator(container, config = {}) {
     ctx.lineWidth = 2;
     ctx.strokeRect(m.x(massLeft), m.y(yBase + massH), 2 * MASS_HALF_WIDTH * m.s, massH * m.s);
 
-    // Force arrow (applied/control force, not net force)
+    // Force arrows: controller (dashed, upper) and net (solid, lower),
+    // both anchored at the mass center. Hidden when the force is ~zero.
     if (show.force) {
-      const yF = yBase + 0.5 * massH;
-      const len = Math.max(-FORCE_MAX_LEN, Math.min(FORCE_MAX_LEN, state.forces.fCtrl * FORCE_SCALE));
-      const tipX = x + len;
-      ctx.strokeStyle = state.forces.fCtrl >= 0 ? COLORS.forcePos : COLORS.forceNeg;
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(m.x(x), m.y(yF));
-      ctx.lineTo(m.x(tipX), m.y(yF));
-      ctx.stroke();
-      const dir = len >= 0 ? 1 : -1;
-      const ah = 8;
-      ctx.beginPath();
-      ctx.moveTo(m.x(tipX), m.y(yF));
-      ctx.lineTo(m.x(tipX) - dir * ah, m.y(yF) - ah * 0.5);
-      ctx.lineTo(m.x(tipX) - dir * ah, m.y(yF) + ah * 0.5);
-      ctx.closePath();
-      ctx.fill();
+      drawForceArrow(ctx, m, x, yBase + 0.65 * massH, state.forces.fCtrl, true);
+      drawForceArrow(ctx, m, x, yBase + 0.35 * massH, state.forces.fTotal, false);
     }
   }
 
@@ -382,6 +440,8 @@ function createSimulator(container, config = {}) {
     const primaryBase = compare ? compareH + LANE_GAP : 0;
     drawSystem(ctx, m, primary, primaryColor, primaryBase);
     if (compare) drawSystem(ctx, m, compare, compareColor, 0);
+
+    drawLegend(ctx, w);
   }
 
   function drawPlot(ctx, w, h, traces) {
