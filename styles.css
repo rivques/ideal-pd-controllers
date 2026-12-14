@@ -149,6 +149,20 @@ body {
   display: block;
 }
 
+.fold-divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.fold-divider::before,
+.fold-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--muted);
+}
+
 .fold-continue {
   padding: 0.35rem 1rem;
   border: 1px solid var(--accent);
@@ -157,7 +171,7 @@ body {
   border-radius: 4px;
   cursor: pointer;
   font-size: 0.9rem;
-  margin-top: 0.5rem;
+  flex-shrink: 0;
 }
 
 .fold-continue:focus-visible {

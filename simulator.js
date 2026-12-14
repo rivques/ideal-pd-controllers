@@ -311,12 +311,12 @@ function createSimulator(container, config = {}) {
     ctx.lineWidth = 2;
     ctx.strokeRect(m.x(massLeft), m.y(yBase + massH), 2 * MASS_HALF_WIDTH * m.s, massH * m.s);
 
-    // Force arrow
+    // Force arrow (applied/control force, not net force)
     if (show.force) {
       const yF = yBase + 0.5 * massH;
-      const len = Math.max(-FORCE_MAX_LEN, Math.min(FORCE_MAX_LEN, state.forces.fTotal * FORCE_SCALE));
+      const len = Math.max(-FORCE_MAX_LEN, Math.min(FORCE_MAX_LEN, state.forces.fCtrl * FORCE_SCALE));
       const tipX = x + len;
-      ctx.strokeStyle = state.forces.fTotal >= 0 ? COLORS.forcePos : COLORS.forceNeg;
+      ctx.strokeStyle = state.forces.fCtrl >= 0 ? COLORS.forcePos : COLORS.forceNeg;
       ctx.fillStyle = ctx.strokeStyle;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -567,9 +567,8 @@ function createSimulator(container, config = {}) {
     if (compareValues) applyDerived(compareValues, true);
     if (sharedSetpoint && compareValues) compareValues.x_set = values.x_set;
     syncSliderDisplays();
-    statusEl.textContent = 'Parameters reset.';
-    refreshForces();
-    render();
+    reset();
+    statusEl.textContent = 'Parameters and simulation reset.';
   }
 
   startBtn.addEventListener('click', () => (running ? pause() : start()));

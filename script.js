@@ -16,16 +16,41 @@ function renderMath() {
 window.addEventListener('DOMContentLoaded', renderMath);
 
 // Fold sections: each .fold shows its Problem prompt, hides the body,
-// and reveals it when the Continue button is clicked.
-document.querySelectorAll('.fold').forEach((fold) => {
+// and reveals it when the Continue button is clicked. Folds are sequential:
+// everything below the first unopened fold is hidden until it is opened.
+const folds = [...document.querySelectorAll('.fold')];
+const trailing = [];
+if (folds.length) {
+  let el = folds[folds.length - 1].nextElementSibling;
+  while (el) {
+    trailing.push(el);
+    el = el.nextElementSibling;
+  }
+}
+folds.forEach((fold, i) => {
+  if (i > 0) fold.style.display = 'none';
   const btn = fold.querySelector('.fold-continue');
   if (!btn) return;
+  // Wrap the button in a divider so the dashed line can sit on either side.
+  const divider = document.createElement('div');
+  divider.className = 'fold-divider';
+  btn.replaceWith(divider);
+  divider.append(btn);
   btn.addEventListener('click', () => {
     fold.classList.add('open');
-    btn.remove();
+    divider.remove();
     renderMath();
+    const next = folds[i + 1];
+    if (next) {
+      next.style.display = '';
+      renderMath();
+    } else {
+      trailing.forEach((el) => { el.style.display = ''; });
+      renderMath();
+    }
   });
 });
+trailing.forEach((el) => { el.style.display = 'none'; });
 
 // Page wiring: one simulator per .sim placeholder.
 // Add prose + <div class="sim" id="sim-N"></div> blocks in index.html,
