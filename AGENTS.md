@@ -72,7 +72,7 @@ initSim('sim-1', {
 Parameter defaults (all overridable): `m` (kg), `c` (N·s/m), `k` (N/m),
 `k_p` (N/m), `k_d` (N·s/m), `k_f` (N/m), `x_set` (m). Each def carries
 `label`, `unit`, `desc` (hover text), `default`, `min`, `max`, `step`.
-Gains `k_p`, `k_d`, `k_f` allow `0` (min `0`) so zero-gain controllers are reachable.
+All sliders have min `0` so equal values line up across sliders; `m` and `k` clamp to a positive step value so they can't actually be set to `0`. Gains `k_p`, `k_d`, `k_f` allow `0` so zero-gain controllers are reachable.
 
 Derived gains are applied on every slider input, on Reset Parameters, and
 once at startup (so derived sliders show correct values on load):

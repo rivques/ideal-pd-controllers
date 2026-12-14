@@ -49,14 +49,16 @@ const COLORS = {
   forceNeg: '#b05a55',
   setpoint: '#b05a55',
   grid: '#e8eaec',
-  axis: '#b0b6bb',
-  text: '#7a828a',
+  axis: '#868e96',
+  text: '#626a72',
 };
 
+let sliderSeq = 0;
+
 const DEFAULT_PARAMS = {
-  m:     { label: 'm',             unit: 'kg',    desc: 'mass (kg)',                        default: 1, min: 0.1, max: 10, step: 0.1 },
+  m:     { label: 'm',             unit: 'kg',    desc: 'mass (kg)',                        default: 1, min: 0,   max: 10, step: 0.1 },
   c:     { label: 'c',             unit: 'N·s/m', desc: 'damper constant (N·s/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
-  k:     { label: 'k',             unit: 'N/m',   desc: 'spring constant (N/m)',            default: 1, min: 0.1, max: 10, step: 0.1 },
+  k:     { label: 'k',             unit: 'N/m',   desc: 'spring constant (N/m)',            default: 1, min: 0,   max: 10, step: 0.1 },
   k_p:   { label: 'k<sub>p</sub>', unit: 'N/m',   desc: 'proportional gain (N/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
   k_d:   { label: 'k<sub>d</sub>', unit: 'N·s/m', desc: 'derivative gain (N·s/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
   k_f:   { label: 'k<sub>f</sub>', unit: 'N/m',   desc: 'feedforward gain (N/m)',           default: 1, min: 0,   max: 10, step: 0.1 },
@@ -110,13 +112,14 @@ function createSimulator(container, config = {}) {
   const sceneCanvas = document.createElement('canvas');
   sceneCanvas.className = 'sim-scene';
   sceneCanvas.setAttribute('role', 'img');
-  sceneCanvas.setAttribute('aria-label', `${primaryName} mass-spring-damper diagram`);
-  sceneCanvas.textContent = 'Diagram of a mass on a spring and damper. The mass position and force arrow update as the simulation runs.';
+  const systemsLabel = compareCfg ? `${primaryName} and ${compareName}` : primaryName;
+  sceneCanvas.setAttribute('aria-label', `${systemsLabel} mass-spring-damper diagram`);
+  sceneCanvas.textContent = `Diagram of a mass on a spring and damper${compareCfg ? ` for ${primaryName} and ${compareName}` : ''}. The mass position and force arrow update as the simulation runs.`;
   const plotCanvas = document.createElement('canvas');
   plotCanvas.className = 'sim-plot';
   plotCanvas.setAttribute('role', 'img');
-  plotCanvas.setAttribute('aria-label', `${primaryName} position over time plot`);
-  plotCanvas.textContent = 'Plot of mass position x(t) over time, with a dashed line at the setpoint.';
+  plotCanvas.setAttribute('aria-label', `${systemsLabel} position over time plot`);
+  plotCanvas.textContent = `Plot of mass position x(t) over time${compareCfg ? ` for ${primaryName} and ${compareName}` : ''}${show.setpoint ? ', with a dashed line at the setpoint' : ''}.`;
   stageEl.append(sceneCanvas, plotCanvas);
 
   const controlsEl = document.createElement('div');
@@ -124,7 +127,6 @@ function createSimulator(container, config = {}) {
   const startBtn = document.createElement('button');
   startBtn.type = 'button';
   startBtn.textContent = 'Start';
-  startBtn.setAttribute('aria-pressed', 'false');
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.textContent = 'Reset Simulation';
@@ -161,24 +163,32 @@ function createSimulator(container, config = {}) {
 
   // ---- Sliders ----
   const sliderControls = []; // { key, def, vals, input, val } for reset
-  let sliderSeq = 0;
   function buildSliders(defs, vals, name, color) {
     const group = document.createElement('div');
     group.className = 'sim-slider-group';
-    const heading = document.createElement('h3');
+    const heading = document.createElement('h2');
     heading.className = 'sim-slider-group-name';
     heading.textContent = name;
     heading.style.color = color;
     group.append(heading);
+    let visibleRow = 0;
     for (const [key, def] of Object.entries(defs)) {
       const row = document.createElement('div');
       row.className = 'sim-slider-row';
+      if (def.visible !== false) {
+        visibleRow++;
+        if (visibleRow % 2 === 0) row.classList.add('sim-slider-row-alt');
+      }
       const inputId = `sim-slider-${++sliderSeq}`;
       const label = document.createElement('label');
       label.className = 'sim-slider-label';
       label.htmlFor = inputId;
       label.innerHTML = def.label;
       label.title = def.desc;
+      const desc = document.createElement('span');
+      desc.className = 'sim-slider-desc';
+      desc.setAttribute('aria-hidden', 'true');
+      desc.textContent = def.desc;
       const input = document.createElement('input');
       input.type = 'range';
       input.id = inputId;
@@ -191,6 +201,7 @@ function createSimulator(container, config = {}) {
       input.setAttribute('aria-valuetext', `${Number(def.default).toFixed(2)} ${def.unit}`);
       const val = document.createElement('span');
       val.className = 'sim-slider-value';
+      val.setAttribute('aria-hidden', 'true');
       val.textContent = `${Number(def.default).toFixed(2)} ${def.unit}`;
       const locked = def.locked === true || def.visible === false;
       if (locked) {
@@ -201,9 +212,13 @@ function createSimulator(container, config = {}) {
       }
       if (def.visible === false) {
         row.classList.add('sim-slider-hidden');
+        row.hidden = true;
       }
       input.addEventListener('input', () => {
         vals[key] = Number(input.value);
+        if ((key === 'm' || key === 'k') && vals[key] <= 0) {
+          vals[key] = def.step > 0 ? def.step : 0.1;
+        }
         const isCompare = vals === compareValues;
         if (sharedSetpoint && key === 'x_set' && compareValues) {
           compareValues.x_set = vals.x_set;
@@ -220,7 +235,7 @@ function createSimulator(container, config = {}) {
         render();
       });
       sliderControls.push({ key, def, vals, input, val });
-      row.append(label, input, val);
+      row.append(label, input, val, desc);
       group.append(row);
     }
     slidersEl.append(group);
@@ -302,7 +317,8 @@ function createSimulator(container, config = {}) {
       { label: 'Controller force', dashed: true },
       { label: 'Net force', dashed: false },
     ];
-    const boxW = 125;
+    ctx.font = '11px "Noto Sans", system-ui, sans-serif';
+    const boxW = Math.max(...rows.map((r) => ctx.measureText(r.label).width)) + lineLen + pad * 3;
     const boxH = rows.length * rowH + pad * 2;
     const x0 = w - boxW - pad;
     const y0 = pad;
@@ -462,7 +478,7 @@ function createSimulator(container, config = {}) {
     // Grid + labels
     ctx.strokeStyle = COLORS.grid;
     ctx.fillStyle = COLORS.text;
-    ctx.font = '10px system-ui, sans-serif';
+    ctx.font = '11px system-ui, sans-serif';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let t = Math.ceil(tStart / 2) * 2; t <= tEnd; t += 2) {
@@ -493,10 +509,11 @@ function createSimulator(container, config = {}) {
     }
 
     // Traces (clip to window)
-    for (const tr of traces) {
-      if (tr.samples.length < 2) continue;
+    traces.forEach((tr, i) => {
+      if (tr.samples.length < 2) return;
       ctx.strokeStyle = tr.color;
       ctx.lineWidth = 1.5;
+      if (i > 0) ctx.setLineDash([5, 3]);
       ctx.beginPath();
       let started = false;
       for (const s of tr.samples) {
@@ -507,6 +524,48 @@ function createSimulator(container, config = {}) {
         else ctx.lineTo(X, Y);
       }
       ctx.stroke();
+      ctx.setLineDash([]);
+    });
+
+    // Plot legend for compare mode
+    if (compareCfg) {
+      const rows = [
+        { label: primaryName, color: primaryColor, dashed: false },
+        { label: compareName, color: compareColor, dashed: true },
+      ];
+      const pad = 6;
+      const rowH = 15;
+      const lineLen = 20;
+      ctx.font = '11px system-ui, sans-serif';
+      const boxW = Math.max(...rows.map((r) => ctx.measureText(r.label).width)) + lineLen + pad * 3;
+      const boxH = rows.length * rowH + pad * 2;
+      const x0 = padL + pw - boxW - 4;
+      const y0 = padT + 4;
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.strokeStyle = COLORS.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(x0, y0, boxW, boxH);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      rows.forEach((row, i) => {
+        const y = y0 + pad + rowH * i + rowH / 2;
+        const xStart = x0 + pad;
+        const xEnd = xStart + lineLen;
+        ctx.strokeStyle = row.color;
+        ctx.lineWidth = 2;
+        if (row.dashed) ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.moveTo(xStart, y);
+        ctx.lineTo(xEnd, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = COLORS.text;
+        ctx.fillText(row.label, xEnd + 5, y);
+      });
+      ctx.textBaseline = 'alphabetic';
     }
   }
 
@@ -588,7 +647,6 @@ function createSimulator(container, config = {}) {
     if (running) return;
     running = true;
     startBtn.textContent = 'Pause';
-    startBtn.setAttribute('aria-pressed', 'true');
     statusEl.textContent = 'Simulation running.';
     lastT = performance.now();
     rafId = requestAnimationFrame(frame);
@@ -597,7 +655,6 @@ function createSimulator(container, config = {}) {
   function pause() {
     running = false;
     startBtn.textContent = 'Start';
-    startBtn.setAttribute('aria-pressed', 'false');
     statusEl.textContent = 'Simulation paused.';
     if (rafId !== null) cancelAnimationFrame(rafId);
     rafId = null;

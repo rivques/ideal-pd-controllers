@@ -30,7 +30,13 @@ if (folds.length) {
 folds.forEach((fold, i) => {
   if (i > 0) fold.style.display = 'none';
   const btn = fold.querySelector('.fold-continue');
+  const body = fold.querySelector('.fold-body');
   if (!btn) return;
+  if (body) {
+    if (!body.id) body.id = `fold-body-${i + 1}`;
+    body.tabIndex = -1;
+    btn.setAttribute('aria-controls', body.id);
+  }
   // Wrap the button in a divider so the dashed line can sit on either side.
   const divider = document.createElement('div');
   divider.className = 'fold-divider';
@@ -48,6 +54,7 @@ folds.forEach((fold, i) => {
       trailing.forEach((el) => { el.style.display = ''; });
       renderMath();
     }
+    if (body) body.focus();
   });
 });
 trailing.forEach((el) => { el.style.display = 'none'; });
@@ -111,7 +118,7 @@ initSim('sim-4', {
     k_f: { visible: false },
   },
   compare: {
-    name: 'Auto (critically damped)',
+    name: 'Critically damped',
     color: '#b05a55',
     kFTracksK: true,
     autoKd: true,

@@ -3,8 +3,8 @@
   --accent-soft: #eef2f7;
   --compare: #b05a55;
   --text: #3a3f44;
-  --muted: #7a828a;
-  --border: #e3e6e9;
+  --muted: #626a72;
+  --border: #c9d3e0;
   --bg: #fafafa;
   --radius: 2px;
 }
@@ -22,6 +22,36 @@ body {
 h1 {
   font-weight: 600;
   letter-spacing: -0.01em;
+  margin: 0.5rem 0;
+}
+
+h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.byline {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+  margin: 0.1rem 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
 }
 
 .katex-display {
@@ -62,6 +92,7 @@ h1 {
 
 .sim-controls {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
@@ -117,6 +148,10 @@ h1 {
   grid-template-columns: 1fr;
 }
 
+.sim-slider-group {
+  min-width: 0;
+}
+
 .sim-slider-group-name {
   font-weight: 600;
   font-size: 1rem;
@@ -125,15 +160,34 @@ h1 {
 
 .sim-slider-row {
   display: grid;
-  grid-template-columns: 3rem 1fr 4.5rem;
+  grid-template-columns: 3rem minmax(0, 1fr) 4.5rem;
+  grid-template-areas: 'label input value';
   align-items: center;
   gap: 0.5rem;
   font-size: 0.85rem;
-  padding: 0.2rem 0.4rem;
+  padding: 0.35rem 0.4rem;
   border-radius: var(--radius);
 }
 
-.sim-slider-row:nth-child(even) {
+.sim-slider-label {
+  grid-area: label;
+}
+
+.sim-slider-row input[type='range'] {
+  grid-area: input;
+}
+
+.sim-slider-value {
+  grid-area: value;
+}
+
+.sim-slider-desc {
+  display: none;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.sim-slider-row.sim-slider-row-alt {
   background: #f7f8f9;
 }
 
@@ -153,11 +207,64 @@ h1 {
 }
 
 .sim-slider-row input[type='range'] {
-  accent-color: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sim-slider-row input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: #868e96;
+}
+
+.sim-slider-row input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.sim-slider-row input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: #868e96;
+}
+
+.sim-slider-row input[type='range']::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.sim-slider-row input[type='range']:disabled {
+  cursor: default;
+}
+
+.sim-slider-row input[type='range']:disabled::-webkit-slider-thumb {
+  background: var(--muted);
+}
+
+.sim-slider-row input[type='range']:disabled::-moz-range-thumb {
+  background: var(--muted);
 }
 
 .sim-slider-locked input {
-  opacity: 0.5;
+  opacity: 0.6;
 }
 
 .sim-slider-hidden {
@@ -168,8 +275,36 @@ h1 {
   .sim-stage {
     grid-template-columns: 1fr;
   }
+  .sim-scene {
+    height: 220px;
+  }
+  .sim-plot {
+    height: 160px;
+  }
   .sim-sliders {
     grid-template-columns: 1fr;
+  }
+  .sim-slider-row {
+    grid-template-columns: 2.5rem minmax(0, 1fr) 4rem;
+    gap: 0.4rem;
+    padding: 0.4rem 0.3rem;
+  }
+  .sim-slider-row input[type='range'] {
+    height: 36px;
+  }
+  .sim-slider-row input[type='range']::-webkit-slider-thumb {
+    width: 28px;
+    height: 28px;
+    margin-top: -11px;
+  }
+  .sim-slider-row input[type='range']::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+  }
+  .sim-slider-desc {
+    display: block;
+    grid-column: 1 / -1;
+    margin-top: 0.15rem;
   }
 }
 
@@ -183,6 +318,15 @@ h1 {
 
 .fold.open > .fold-body {
   display: block;
+}
+
+.fold-body:focus {
+  outline: none;
+}
+
+.fold-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
 .fold-divider {
@@ -221,4 +365,19 @@ h1 {
 .fold-continue:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .sim-controls button,
+  .fold-continue {
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-controls button,
+  .fold-continue {
+    transition: none;
+  }
 }
