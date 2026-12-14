@@ -229,6 +229,7 @@ function createSimulator(container, config = {}) {
   if (compareCfg) {
     buildSliders(compareParamDefs, compareValues, compareName, compareColor);
   }
+  syncSliderDisplays(); // show derived values (k_f, auto k_d) on load, not raw defaults
 
   function syncSliderDisplays() {
     for (const { key, def, vals, input, val } of sliderControls) {

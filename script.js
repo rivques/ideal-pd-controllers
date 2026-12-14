@@ -42,14 +42,17 @@ function initSim(id, config) {
 }
 
 // Sim 1: free response. m, c, k shown; all gains zero and hidden; setpoint line hidden.
+// Starts displaced from equilibrium (x=5) so the free response is visible;
+// starting at x=0 with zero gains would sit at equilibrium forever.
 initSim('sim-1', {
   name: 'Free response',
   show: { setpoint: false },
+  initial: { x: 5, v: 0 },
   params: {
     k_p: { default: 0, visible: false },
     k_d: { default: 0, visible: false },
     k_f: { default: 0, visible: false },
-    x_set: { visible: false },
+    x_set: { default: 0, visible: false },
   },
 });
 
@@ -73,7 +76,7 @@ initSim('sim-3', {
   },
 });
 
-// Sim 4: auto vs manual. Red (compare) auto k_d; blue (primary) manual. Shared setpoint. k_f tracking k on both.
+// Sim 4: auto vs manual. Red (compare) auto k_d (visible, locked); blue (primary) manual. Shared setpoint. k_f tracking k on both.
 initSim('sim-4', {
   name: 'Manual',
   color: '#2f72dc',
@@ -89,7 +92,7 @@ initSim('sim-4', {
     autoKd: true,
     params: {
       k_f: { visible: false },
-      k_d: { visible: false },
+      k_d: { locked: true },
     },
   },
 });

@@ -74,10 +74,13 @@ Parameter defaults (all overridable): `m` (kg), `c` (N·s/m), `k` (N/m),
 `label`, `unit`, `desc` (hover text), `default`, `min`, `max`, `step`.
 Gains `k_p`, `k_d`, `k_f` allow `0` (min `0`) so zero-gain controllers are reachable.
 
-Derived gains are applied on every slider input and on Reset Parameters:
+Derived gains are applied on every slider input, on Reset Parameters, and
+once at startup (so derived sliders show correct values on load):
 `kFTracksK` sets `k_f = k`; `autoKd` sets `k_d = 2*sqrt(m*(k+k_p)) - c`.
 `sharedSetpoint` keeps both systems' `x_set` in sync. Top-level flags apply
 to the primary; `compare.kFTracksK` / `compare.autoKd` apply to the compare system.
+Use `locked: true` (not `visible: false`) for a derived gain you want shown
+but not editable — e.g. sim-4's auto $k_d$.
 
 ## Fold sections
 
@@ -106,6 +109,9 @@ styles in `styles.css` (`.fold`, `.fold-body`, `.fold-continue`).
 - **Compare mode** draws both systems stacked in $y$ (primary on top) with
   separate slider groups and overlaid $x(t)$ traces.
 - **Mass height** is literal: $m \times$ `MASS_SCALE`.
+- **Sim-1 exception**: the free-response simulator starts displaced
+  (`initial: { x: 5 }`) and settles at $0$, not $\bar{x}$ — with zero gains
+  there is no setpoint to settle at. All other sims settle at $\bar{x}$.
 
 ## Making changes
 
@@ -119,5 +125,5 @@ styles in `styles.css` (`.fold`, `.fold-body`, `.fold-continue`).
   (label/unit/desc/default/min/max/step) and use it in `computeForces`.
 - **Styling**: edit `styles.css`. Keep it simple — flat colors, no gradients.
 - **Verify**: open `index.html` in the browser, click Start, confirm the mass
-  settles at $\bar{x}$ and the plot traces correctly. Check the browser
-  console for errors. Don't use node check or similar.
+  settles at $\bar{x}$ (sim-1 settles at $0$) and the plot traces correctly.
+  Check the browser console for errors. Don't use node check or similar.

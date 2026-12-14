@@ -101,7 +101,7 @@ k_d =2\sqrt{m\left(k+k_p \right)}-c
     </div>
     </div>
     <div class="fold">
-    <p>Problem 7: Come up with an experimental process we could use to tune a PD controller, drawing on the mathematical relationships we've just covered.</p>
+    <p>Problem 7. Come up with an experimental process we could use to tune a PD controller, drawing on the mathematical relationships we've just covered.</p>
     <button type="button" class="fold-continue">Continue</button>
     <div class="fold-body">
     <p>Thinking back to our first controller, we can start by finding $k$, the spring constant, so we can get our equilibrium in the right place. To do this, we can set $k_p$ and $k_d$ to zero, play the simulation, and then adjust $k_f$ until the system equilibrium lies on the setpoint. Once this happens, we know that $k_f =k$ -- this is now the constant-force controller that we started with.</p>
@@ -163,7 +163,7 @@ k_{d,B} =2\sqrt{m\left(k+k_{p,B} \right)}-c\approx 5.16
     <p>Also, because the mass estimate is proportional to ${\left(k_{d,B} -k_{d,A} \right)}^2$, it's <em>very</em> sensitive to inaccuracy in our hand-tuned $k_d$s. To somewhat mitigate this, we could have tried to find $k_d$s that were farther apart from each other, so that those errors in hand-tuning on the order of $0.1$ N⋅s/m don't have such a big impact on our estimation. To get this, we would have selected $k_p$s farther apart than $k_{p,A} =1$ and $k_{p,B} =2$.</p>
     </div>
     </div>
-    <p>This is only the tip of the iceberg as far as these sorts of controllers go. The most common extension is to add a third term, the <em>integrating</em> term, that responds to error accumulating over time. That term often helps with the <em>steady-state error</em> in real-world systems where, for example, a control input of 0 may not actually result in 0 actuation. There is also plenty of analysis to be done quantifying how well a given controller responds to disturbances or to changes in setpoint, especially when the system under control is fundamentally unstable. For more, seek out your local controls professor, who will be happy to explain these and other concepts in far more detail than I ever could.</p>
+    <p>This is only the tip of the iceberg as far as these sorts of controllers go. The most common extension is to add a third term, the <em>integral</em> term, that responds to error accumulating over time. That term often helps with the <em>steady-state error</em> in real-world systems where, for example, a control input of 0 may not actually result in 0 actuation. There is also plenty of analysis to be done quantifying how well a given controller responds to disturbances or to changes in setpoint, especially when the system under control is fundamentally unstable. For more, seek out your local controls professor, who will be happy to explain these and other concepts in far more detail than I ever could.</p>
     </main>
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
