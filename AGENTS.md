@@ -8,11 +8,12 @@ this repo provides the simulators. No build step, no dependencies — open
 
 | File | Purpose |
 |---|---|
-| `index.html` | Page shell. Add prose + `<div class="sim" id="sim-N"></div>` placeholders here. |
-| `script.js` | Page wiring. One `initSim(id, config)` call per simulator. |
+| `index.html` | Page shell. Prose + `<div class="sim" id="sim-N"></div>` placeholders + `.fold` sections. |
+| `script.js` | Page wiring. One `initSim(id, config)` call per simulator + fold Continue handlers. |
 | `simulator.js` | The simulator factory (`createSimulator`). All physics + rendering. |
 | `styles.css` | Layout and slider styling. Desmos-inspired palette via CSS variables. |
 | `initial_math_work.m` | Derivation notes (effective $c$, $k$, $k_f = k$, $\zeta = 1$). |
+| `prose.m` | MATLAB live-script source for the prose. `index.html` is the hand translation; keep wording/math identical. |
 
 ## Architecture
 
@@ -46,6 +47,9 @@ With constant setpoint, $\dot{e} = -\dot{x}$, so per step:
 initSim('sim-1', {
   name: 'Ideal',            // slider group heading, color-matched to the mass
   color: '#2f72dc',         // optional; defaults to primary blue
+  kFTracksK: true,          // k_f follows k (k_f = k)
+  autoKd: true,             // k_d = 2*sqrt(m*(k+k_p)) - c (critically damped)
+  sharedSetpoint: true,     // compare x_set follows primary x_set
   params: {                 // per-parameter overrides (any subset)
     k_p: { default: 2, locked: true },   // locked: disabled slider, value shown
     k_d: { default: 1, visible: false }, // hidden: row not rendered at all
@@ -53,6 +57,8 @@ initSim('sim-1', {
   compare: {                // optional second system, stacked below in y
     name: 'Underdamped',
     color: '#c74440',
+    kFTracksK: true,        // per-system derived gains (compare side)
+    autoKd: true,
     params: { k_p: { default: 0.5 }, k_d: { default: 0.5 } },
   },
   initial: { x: 0, v: 0 },
@@ -66,6 +72,28 @@ initSim('sim-1', {
 Parameter defaults (all overridable): `m` (kg), `c` (N·s/m), `k` (N/m),
 `k_p` (N/m), `k_d` (N·s/m), `k_f` (N/m), `x_set` (m). Each def carries
 `label`, `unit`, `desc` (hover text), `default`, `min`, `max`, `step`.
+Gains `k_p`, `k_d`, `k_f` allow `0` (min `0`) so zero-gain controllers are reachable.
+
+Derived gains are applied on every slider input and on Reset Parameters:
+`kFTracksK` sets `k_f = k`; `autoKd` sets `k_d = 2*sqrt(m*(k+k_p)) - c`.
+`sharedSetpoint` keeps both systems' `x_set` in sync. Top-level flags apply
+to the primary; `compare.kFTracksK` / `compare.autoKd` apply to the compare system.
+
+## Fold sections
+
+Each `Problem N.` line in `index.html` is wrapped as:
+
+```html
+<div class="fold">
+  <p>Problem N. ...</p>
+  <button type="button" class="fold-continue">Continue</button>
+  <div class="fold-body"> ...answer... </div>
+</div>
+```
+
+The body is hidden (`display: none`) until Continue is clicked, which adds
+`.open`, removes the button, and re-runs KaTeX. Handlers live in `script.js`;
+styles in `styles.css` (`.fold`, `.fold-body`, `.fold-continue`).
 
 ## Behavior notes
 
@@ -83,6 +111,8 @@ Parameter defaults (all overridable): `m` (kg), `c` (N·s/m), `k` (N/m),
 
 - **New simulator on the page**: add a `<div class="sim" id="sim-N">` to
   `index.html`, then an `initSim('sim-N', {...})` call in `script.js`.
+- **New fold**: wrap the Problem prompt + answer in `.fold` / `.fold-body`
+  with a `.fold-continue` button (see above).
 - **Tune visuals/physics**: constants at the top of `simulator.js`
   (`MASS_SCALE`, `FORCE_SCALE`, `SUBSTEP`, `TRACE_DT`, `LANE_GAP`, `COLORS`).
 - **New parameter**: add an entry to `DEFAULT_PARAMS` in `simulator.js`

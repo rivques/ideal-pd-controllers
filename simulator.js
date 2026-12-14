@@ -19,6 +19,11 @@
  * stacked in y (primary on top, compare below) with their own x(t)
  * traces on the same plot. Names are configurable via config.name
  * (primary) and config.compare.name.
+ *
+ * Derived gains (top-level, or per-system via compare):
+ *   kFTracksK: k_f follows k (k_f = k)
+ *   autoKd: k_d = 2*sqrt(m*(k+k_p)) - c (critically damped)
+ *   sharedSetpoint: compare x_set follows primary x_set
  * ------------------------------------------------------------------ */
 
 // ---- Tunable constants ----
@@ -52,9 +57,9 @@ const DEFAULT_PARAMS = {
   m:     { label: 'm',             unit: 'kg',    desc: 'mass (kg)',                        default: 1, min: 0.1, max: 10, step: 0.1 },
   c:     { label: 'c',             unit: 'N·s/m', desc: 'damper constant (N·s/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
   k:     { label: 'k',             unit: 'N/m',   desc: 'spring constant (N/m)',            default: 1, min: 0.1, max: 10, step: 0.1 },
-  k_p:   { label: 'k<sub>p</sub>', unit: 'N/m',   desc: 'proportional gain (N/m)',          default: 1, min: 0.1, max: 10, step: 0.1 },
-  k_d:   { label: 'k<sub>d</sub>', unit: 'N·s/m', desc: 'derivative gain (N·s/m)',          default: 1, min: 0.1, max: 10, step: 0.1 },
-  k_f:   { label: 'k<sub>f</sub>', unit: 'N/m',   desc: 'feedforward gain (N/m)',           default: 1, min: 0.1, max: 10, step: 0.1 },
+  k_p:   { label: 'k<sub>p</sub>', unit: 'N/m',   desc: 'proportional gain (N/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
+  k_d:   { label: 'k<sub>d</sub>', unit: 'N·s/m', desc: 'derivative gain (N·s/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
+  k_f:   { label: 'k<sub>f</sub>', unit: 'N/m',   desc: 'feedforward gain (N/m)',           default: 1, min: 0,   max: 10, step: 0.1 },
   x_set: { label: 'x̄',             unit: 'm',     desc: 'setpoint (m)',                     default: 5, min: 0,   max: 10, step: 0.1 },
 };
 
@@ -79,6 +84,11 @@ function createSimulator(container, config = {}) {
   const primaryColor = config.color || COLORS.primary;
   const compareName = compareCfg ? (compareCfg.name || 'Compare') : null;
   const compareColor = compareCfg ? (compareCfg.color || COLORS.compare) : null;
+  const sharedSetpoint = config.sharedSetpoint === true;
+  const kFTracksK = config.kFTracksK === true;
+  const autoKd = config.autoKd === true;
+  const compareKFTracksK = compareCfg ? (compareCfg.kFTracksK === true) : false;
+  const compareAutoKd = compareCfg ? (compareCfg.autoKd === true) : false;
 
   const paramDefs = {};
   for (const [key, def] of Object.entries(DEFAULT_PARAMS)) {
@@ -140,6 +150,15 @@ function createSimulator(container, config = {}) {
   const values = makeValues(paramDefs);
   const compareValues = compareCfg ? makeValues(compareParamDefs) : null;
 
+  function applyDerived(vals, isCompare) {
+    const tracksK = isCompare ? compareKFTracksK : kFTracksK;
+    const auto = isCompare ? compareAutoKd : autoKd;
+    if (tracksK) vals.k_f = vals.k;
+    if (auto) vals.k_d = 2 * Math.sqrt(Math.max(vals.m * (vals.k + vals.k_p), 0)) - vals.c;
+  }
+  applyDerived(values, false);
+  if (compareValues) applyDerived(compareValues, true);
+
   // ---- Sliders ----
   const sliderControls = []; // { key, def, vals, input, val } for reset
   let sliderSeq = 0;
@@ -185,8 +204,17 @@ function createSimulator(container, config = {}) {
       }
       input.addEventListener('input', () => {
         vals[key] = Number(input.value);
-        val.textContent = `${vals[key].toFixed(2)} ${def.unit}`;
-        input.setAttribute('aria-valuetext', `${vals[key].toFixed(2)} ${def.unit}`);
+        const isCompare = vals === compareValues;
+        if (sharedSetpoint && key === 'x_set' && compareValues) {
+          compareValues.x_set = vals.x_set;
+          values.x_set = vals.x_set;
+        }
+        applyDerived(vals, isCompare);
+        if (sharedSetpoint && compareValues && vals !== compareValues) {
+          compareValues.x_set = values.x_set;
+          applyDerived(compareValues, true);
+        }
+        syncSliderDisplays();
         // Live-update scene even when paused (setpoint, mass/spring/damper scale).
         refreshForces();
         render();
@@ -200,6 +228,14 @@ function createSimulator(container, config = {}) {
   buildSliders(paramDefs, values, primaryName, primaryColor);
   if (compareCfg) {
     buildSliders(compareParamDefs, compareValues, compareName, compareColor);
+  }
+
+  function syncSliderDisplays() {
+    for (const { key, def, vals, input, val } of sliderControls) {
+      input.value = vals[key];
+      val.textContent = `${vals[key].toFixed(2)} ${def.unit}`;
+      input.setAttribute('aria-valuetext', `${vals[key].toFixed(2)} ${def.unit}`);
+    }
   }
 
   // ---- Canvas setup ----
@@ -523,12 +559,13 @@ function createSimulator(container, config = {}) {
   }
 
   function resetParameters() {
-    for (const { key, def, vals, input, val } of sliderControls) {
+    for (const { key, def, vals } of sliderControls) {
       vals[key] = def.default;
-      input.value = def.default;
-      input.setAttribute('aria-valuetext', `${Number(def.default).toFixed(2)} ${def.unit}`);
-      val.textContent = `${Number(def.default).toFixed(2)} ${def.unit}`;
     }
+    applyDerived(values, false);
+    if (compareValues) applyDerived(compareValues, true);
+    if (sharedSetpoint && compareValues) compareValues.x_set = values.x_set;
+    syncSliderDisplays();
     statusEl.textContent = 'Parameters reset.';
     refreshForces();
     render();

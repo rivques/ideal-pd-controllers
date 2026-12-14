@@ -136,3 +136,31 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.fold {
+  margin: 1.5rem 0;
+}
+
+.fold > .fold-body {
+  display: none;
+}
+
+.fold.open > .fold-body {
+  display: block;
+}
+
+.fold-continue {
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+.fold-continue:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
