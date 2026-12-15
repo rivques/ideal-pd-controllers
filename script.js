@@ -27,6 +27,12 @@ if (folds.length) {
     el = el.nextElementSibling;
   }
 }
+// Extra scroll room below the last visible fold so it can be scrolled up
+// toward the middle of the viewport instead of being stuck at the bottom.
+const foldSpacer = document.createElement('div');
+foldSpacer.className = 'fold-spacer';
+foldSpacer.setAttribute('aria-hidden', 'true');
+if (folds.length) document.querySelector('main').append(foldSpacer);
 folds.forEach((fold, i) => {
   if (i > 0) fold.style.display = 'none';
   const btn = fold.querySelector('.fold-continue');
@@ -52,9 +58,10 @@ folds.forEach((fold, i) => {
       renderMath();
     } else {
       trailing.forEach((el) => { el.style.display = ''; });
+      foldSpacer.remove();
       renderMath();
     }
-    if (body) body.focus();
+    if (body) body.focus({ preventScroll: true });
   });
 });
 trailing.forEach((el) => { el.style.display = 'none'; });
@@ -136,5 +143,6 @@ initSim('sim-5', {
     m: { default: 2, visible: false },
     c: { default: 0.5, visible: false },
     k: { default: 2, visible: false },
+    k_f: { default: 0},
   },
 });

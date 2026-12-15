@@ -312,6 +312,10 @@ a:focus-visible {
   margin: 1.5rem 0;
 }
 
+.fold-spacer {
+  height: 50vh;
+}
+
 .fold > .fold-body {
   display: none;
 }

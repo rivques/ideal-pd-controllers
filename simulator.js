@@ -57,10 +57,10 @@ let sliderSeq = 0;
 
 const DEFAULT_PARAMS = {
   m:     { label: 'm',             unit: 'kg',    desc: 'mass (kg)',                        default: 1, min: 0,   max: 10, step: 0.1 },
-  c:     { label: 'c',             unit: 'N·s/m', desc: 'damper constant (N·s/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
+  c:     { label: 'c',             unit: 'Ns/m', desc: 'damper constant (Ns/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
   k:     { label: 'k',             unit: 'N/m',   desc: 'spring constant (N/m)',            default: 1, min: 0,   max: 10, step: 0.1 },
-  k_p:   { label: 'k<sub>p</sub>', unit: 'N/m',   desc: 'proportional gain (N/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
-  k_d:   { label: 'k<sub>d</sub>', unit: 'N·s/m', desc: 'derivative gain (N·s/m)',          default: 1, min: 0,   max: 10, step: 0.1 },
+  k_p:   { label: 'k<sub>p</sub>', unit: 'N/m',   desc: 'proportional gain (N/m)',          default: 0, min: 0,   max: 10, step: 0.1 },
+  k_d:   { label: 'k<sub>d</sub>', unit: 'Ns/m', desc: 'derivative gain (Ns/m)',          default: 0, min: 0,   max: 10, step: 0.1 },
   k_f:   { label: 'k<sub>f</sub>', unit: 'N/m',   desc: 'feedforward gain (N/m)',           default: 1, min: 0,   max: 10, step: 0.1 },
   x_set: { label: 'x̄',             unit: 'm',     desc: 'setpoint (m)',                     default: 5, min: 0,   max: 10, step: 0.1 },
 };

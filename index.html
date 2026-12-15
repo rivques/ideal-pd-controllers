@@ -29,7 +29,8 @@
     <p>The simplest approach is to apply a constant force to the system.</p>
     <div class="fold">
     <h2>Problem 1. Given a <em>setpoint</em> $\bar{x}$, what constant force $F$ should be applied to the system such that its equilibrium position $x_{\mathrm{eq}} =\bar{x}$, in terms of $m$, $k$, and $c$?</h2>
-    <button type="button" class="fold-continue">Continue</button>
+    <p>Try to answer this question yourself on a whiteboard or paper. Then, when you're ready, click the button below to see the solution.</p>
+    <button type="button" class="fold-continue">Continue (and reveal answer)</button>
     <div class="fold-body">
     <p>At equilibrium, the derivatives are zero, so we end up with:</p>
     <p>$$\begin{array}{l}
@@ -43,11 +44,11 @@ F=k\bar{x}
     </div>
     </div>
     <div class="fold">
-    <h2>Problem 2. How could this controller be improved? Can we make the mass reach the setpoint faster or with less oscillation?</h2>
+    <h2>Problem 2. Can we make the mass reach the setpoint faster or with less oscillation by adjusting the force we apply? What properties of the system should we consider when calculating that force?</h2>
     <button type="button" class="fold-continue">Continue</button>
     <div class="fold-body">
     <p>One way to do this is to adjust our applied force based on how far away from the setpoint we are, and how quickly we're approaching that setpoint. If we're far away, we can apply a larger force to move faster, and if we're approaching quickly, we can apply a lower (or even negative) force to slow down in time.</p>
-    <p>More formally, we'll define the error $e$ as $\bar{x} -x$. Then, we'll define our <em>proportional term</em> as $k_p e$, and our <em>derivative term</em> as $k_d \dot{e}$. $k_p$ and $k_d$ are <em>gains</em> that define how aggressively our controller will respond to large error and large rate of change of error, respectively. This leaves our equation for the applied force as:</p>
+    <p>More formally, we'll define the error $e$ as $\bar{x} -x$. Then, we'll define our <em>proportional term</em> as $k_p e$, and our <em>derivative term</em> as $k_d \dot{e}$. $k_p$ and $k_d$ are <em>gains</em> that define how aggressively our <em>PD controller</em> will respond to large error and large rate of change of error, respectively. This leaves our equation for the applied force as:</p>
     <p>$$F\left(x,\bar{x} \right)=k\bar{x} +k_p e+k_d \dot{e}$$</p>
     <p>And we can substitute in $e=\bar{x} -x$:</p>
     <p>$$\begin{array}{l}
@@ -106,12 +107,12 @@ k_d =2\sqrt{m\left(k+k_p \right)}-c
     <button type="button" class="fold-continue">Continue</button>
     <div class="fold-body">
     <p>In the real world, we don't usually know the perfect mass, spring constant, and especially damping constant of a particular system, and we have to <em>tune</em> the gains to achieve the desired response. This simulator hides the physical parameters from you, so see if you can get a good controller anyway!</p>
-    <p>Note: the $k_f$ gain is the term that's directly multiplied by the setpoint $\bar{x}$ in the controller. We found at the start that this should be $k$, the spring constant, but since we don't know the spring constant here we have to come up with a value for $k_f$ ourselves.</p>
+    <p><strong>Note:</strong> the $k_f$ gain, which we haven't seen before, is the term that's directly multiplied by the setpoint $\bar{x}$ in the controller. We found at the start that this should be $k$, the spring constant, but since we don't know the spring constant here we have to come up with a value for $k_f$ ourselves.</p>
     <div class="sim" id="sim-5"></div>
     </div>
     </div>
     <div class="fold">
-    <h2>Problem 7. Come up with an experimental process we could use to tune a PD controller, drawing on the mathematical relationships we've just covered.</h2>
+    <h2>Problem 7. Come up with an experimental process we could use to estimate the physical properties of the system ($m$, $c$, and $k$) by adjusting the PD controller's gains and observing the system's response. Draw on the mathematical relationships we've just covered.</h2>
     <button type="button" class="fold-continue">Continue</button>
     <div class="fold-body">
     <p>Thinking back to our first controller, we can start by finding $k$, the spring constant, so we can get our equilibrium in the right place. To do this, we can set $k_p$ and $k_d$ to zero, play the simulation, and then adjust $k_f$ until the system equilibrium lies on the setpoint. Once this happens, we know that $k_f =k$ -- this is now the constant-force controller that we started with.</p>
